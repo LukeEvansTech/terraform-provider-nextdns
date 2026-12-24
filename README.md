@@ -89,7 +89,7 @@ go run ./cmd/mirror-index -dist dist -version 0.3.0 -out site -copy-archives   #
 
 ### Running the tests
 
-`go test ./...` needs OpenTofu on `PATH` but no NextDNS account: the client and the provider talk to an in-memory API. Add `-run <TestName>` for one test, since the full provider suite takes a minute or two.
+`go test ./...` needs OpenTofu on `PATH` but no NextDNS account: the client and the provider talk to an in-memory API. Only the `TestMigration` tests use the internet, to install v0.3.0 from the Pages mirror. Add `-run <TestName>` for one test, since the full provider suite takes a minute or two.
 
 Live acceptance test (creates and destroys a throwaway profile in your account; never touches an existing one):
 

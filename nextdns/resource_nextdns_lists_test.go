@@ -172,8 +172,8 @@ func TestRewrite_UpdateIsIncremental(t *testing.T) {
 	})
 }
 
-// A delete the API refuses must fail the apply and leave the rewrite in state,
-// so the next apply deletes it.
+// A delete the API refuses must fail the apply, and the next apply must delete
+// the rewrite.
 func TestRewrite_FailedDeleteIsRetried(t *testing.T) {
 	f := newFakeAPI(t)
 	f.seed("abc123", "rewrites", `[]`)
