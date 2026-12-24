@@ -2,7 +2,7 @@ terraform {
   required_providers {
     nextdns = {
       source  = "lukeevanstech/nextdns"
-      version = "~> 0.3"
+      version = "~> 0.6"
     }
   }
 }

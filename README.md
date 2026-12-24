@@ -39,7 +39,7 @@ terraform {
   required_providers {
     nextdns = {
       source  = "lukeevanstech/nextdns"
-      version = "~> 0.3"
+      version = "~> 0.6"
     }
   }
 }
@@ -63,7 +63,7 @@ All fourteen are `Optional + Computed` booleans with the same three-way behaviou
 
 ## Migrating from `amalucelli/nextdns`
 
-1. Install the mirror configuration above and change `source` to `lukeevanstech/nextdns`, `version` to `~> 0.3`.
+1. Install the mirror configuration above and change `source` to `lukeevanstech/nextdns`, `version` to `~> 0.6`.
 2. `tofu init -upgrade`
 3. `tofu state replace-provider registry.opentofu.org/amalucelli/nextdns registry.opentofu.org/lukeevanstech/nextdns` (use `registry.terraform.io` on Terraform).
 4. `tofu plan` should report no changes. Then author the new attributes at your leisure.
