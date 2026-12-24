@@ -159,6 +159,9 @@ func TestFailedResponses(t *testing.T) {
 		{"forbidden", 403, `{"errors":[{"code":"unauthorized"}]}`, ErrorTypeAuthentication, "response error received (authentication): unauthorized"},
 		{"not found", 404, `{"errors":[{"code":"notFound"}]}`, ErrorTypeNotFound, "response error received (not_found): notFound"},
 		{"invalid", 400, `{"errors":[{"code":"invalid","detail":"bad name"}]}`, ErrorTypeRequest, "response error received (request): bad name (invalid)"},
+		{"server error", 502, `<html>Bad gateway</html>`, ErrorTypeServiceError, "internal service error received"},
+		{"error that is not JSON", 429, `slow down`, ErrorTypeMalformed, "malformed error response body received"},
+		{"error without a code", 400, `{}`, ErrorTypeRequest, "response error received"},
 		{"error sent as 200", 200, `{"errors":[{"code":"duplicate"}]}`, ErrorTypeRequest, "response error received (request): duplicate"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
