@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: a server error or a response that is not JSON is reported as such. The message used to end in `%!w(PANIC=Error method: ...)`, which hid the cause.
 - Changed: built with Go 1.26.12 and `golang.org/x/net` v0.64.0, which fix GO-2026-7049, GO-2026-7051 and a further `net/http` advisory.
 
 ## v0.6.0 (2026-11-19)

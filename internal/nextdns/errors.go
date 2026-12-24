@@ -50,7 +50,8 @@ type Error struct {
 func (e *Error) Error() string {
 	var out strings.Builder
 
-	if len(e.Errors.Errors) > 0 {
+	// Errors is nil when the body was not a NextDNS error, such as a 502.
+	if e.Errors != nil && len(e.Errors.Errors) > 0 {
 		fmt.Fprintf(&out, "%s (%s): ", e.Message, e.Type)
 		for _, er := range e.Errors.Errors {
 			if er.Detail != "" {

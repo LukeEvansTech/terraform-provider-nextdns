@@ -26,6 +26,7 @@ type fakeAPI struct {
 	store  map[string]map[string]any // "<profile>/<path>" -> object
 	lists  map[string][]any          // "<profile>/<path>" -> list
 	hidden map[string]bool           // "<profile>/<path>/<key>" -> hidden from GET
+	broken string                    // "<METHOD> <path>" answered with a 502
 	reqs   []recordedRequest
 	nextID int
 	Server *httptest.Server
@@ -89,6 +90,14 @@ func (f *fakeAPI) hide(profile, path, key string) {
 	f.hidden[profile+"/"+path+"/"+key] = true
 }
 
+// breakRequest answers one method and path with the 502 a proxy would send;
+// an empty string mends it.
+func (f *fakeAPI) breakRequest(methodAndPath string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.broken = methodAndPath
+}
+
 // get returns a stored value (nil, false when absent).
 func (f *fakeAPI) get(profile, path, key string) (any, bool) {
 	f.mu.Lock()
@@ -144,6 +153,12 @@ func (f *fakeAPI) handle(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	f.reqs = append(f.reqs, recordedRequest{Method: r.Method, Path: r.URL.Path, Body: body})
+
+	if r.Method+" "+r.URL.Path == f.broken {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("<html>Bad gateway</html>"))
+		return
+	}
 
 	if r.URL.Path == "/profiles" && r.Method == http.MethodPost {
 		f.nextID++

@@ -172,6 +172,37 @@ func TestRewrite_UpdateIsIncremental(t *testing.T) {
 	})
 }
 
+// A delete the API refuses must fail the apply, and the next apply must delete
+// the rewrite.
+func TestRewrite_FailedDeleteIsRetried(t *testing.T) {
+	f := newFakeAPI(t)
+	f.seed("abc123", "rewrites", `[]`)
+	keep := [2]string{"keep.example", "10.0.0.1"}
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV5ProviderFactories: protoV5ProviderFactories(),
+		Steps: []resource.TestStep{
+			{Config: rewriteConfig(f, keep, [2]string{"drop.example", "10.0.0.2"})},
+			{
+				PreConfig:   func() { f.breakRequest("DELETE /profiles/abc123/rewrites/rw02") },
+				Config:      rewriteConfig(f, keep),
+				ExpectError: regexp.MustCompile(`Error deleting rewrite`),
+			},
+			{
+				PreConfig: func() { f.breakRequest("") },
+				Config:    rewriteConfig(f, keep),
+				Check: func(_ *terraformState) error {
+					if l := f.list("abc123", "rewrites"); len(l) != 1 {
+						return fmt.Errorf("live rewrites = %v, want only keep.example", l)
+					}
+					return nil
+				},
+			},
+			{ResourceName: "nextdns_rewrite.this", ImportState: true, ImportStateId: "abc123", ImportStateVerify: true},
+		},
+	})
+}
+
 // SDKv2 declared the domain and rewrite blocks Required (min_items 1 in the
 // schema); the framework enforces the same with a validator.
 func TestLists_BlockIsRequired(t *testing.T) {
