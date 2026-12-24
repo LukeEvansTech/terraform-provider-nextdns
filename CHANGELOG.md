@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changed: built with Go 1.26.12 and `golang.org/x/net` v0.64.0, which fix GO-2026-7049, GO-2026-7051 and a further `net/http` advisory.
+
 ## v0.6.0 (2026-11-19)
 
 - Added: `nextdns_privacy.rotating_ad_domains` (API `privacy.rotatingAdDomains`, "Block Rotating Ad Domains"), which the API began returning in October 2026. Optional + Computed like the extended security switches: omitted keeps the live value, and an explicit true/false is written. `Delete` leaves it unchanged. Covered by the live round-trip test.
