@@ -1,0 +1,5 @@
+---
+# The pinned actionlint predates the Ubuntu 26.04 hosted runner.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
