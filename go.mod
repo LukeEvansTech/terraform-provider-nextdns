@@ -8,7 +8,7 @@ require (
 	github.com/hashicorp/terraform-plugin-framework-validators v0.19.0
 	github.com/hashicorp/terraform-plugin-go v0.31.0
 	github.com/hashicorp/terraform-plugin-testing v1.16.0
-	github.com/matryer/is v1.4.0
+	github.com/matryer/is v1.4.1
 	golang.org/x/mod v0.42.0
 )
 
