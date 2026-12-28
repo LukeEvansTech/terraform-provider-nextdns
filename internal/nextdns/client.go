@@ -213,36 +213,34 @@ func (c *Client) handleResponse(_ context.Context, res *http.Response, v interfa
 		"http_status": http.StatusText(res.StatusCode),
 	}
 
-	// If the response is not a 200, then we need to handle the error.
-	// TODO(amalucelli): Report the behavior to NextDNS, but there are errors that return HTTP 200 ("duplicate" case).
-	if res.StatusCode >= http.StatusBadRequest || strings.Contains(string(out), "\"errors\"") {
-		if res.StatusCode >= http.StatusInternalServerError {
-			return &Error{
-				Type:    ErrorTypeServiceError,
-				Message: errInternalServiceError,
-				Errors:  nil,
-				Meta:    meta,
-			}
+	if res.StatusCode >= http.StatusInternalServerError {
+		return &Error{
+			Type:    ErrorTypeServiceError,
+			Message: errInternalServiceError,
+			Meta:    meta,
 		}
+	}
 
-		// Tries to handle the error response body from the NextDNS API,
-		// encapsulated in a client error.
-		errorRes := &ErrorResponse{}
-		err = json.Unmarshal(out, errorRes)
-		if err != nil {
+	// NextDNS can report a duplicate in an HTTP 200 response. Inspect the
+	// envelope only: a profile name or a nested field can also be "errors".
+	errorRes := &ErrorResponse{}
+	body := bytes.TrimSpace(out)
+	if res.StatusCode >= http.StatusBadRequest || bytes.HasPrefix(body, []byte("{")) {
+		if err := json.Unmarshal(body, errorRes); err != nil {
 			var jsonErr *json.SyntaxError
 			if errors.As(err, &jsonErr) {
 				meta["err"] = jsonErr.Error()
-				return &Error{
-					Type:    ErrorTypeMalformed,
-					Message: errMalformedErrorBody,
-					Errors:  nil,
-					Meta:    meta,
+				message := errMalformedError
+				if res.StatusCode >= http.StatusBadRequest {
+					message = errMalformedErrorBody
 				}
+				return &Error{Type: ErrorTypeMalformed, Message: message, Meta: meta}
 			}
 			return err
 		}
+	}
 
+	if res.StatusCode >= http.StatusBadRequest || len(errorRes.Errors) > 0 {
 		// Sets custom error messages for the client based on the HTTP status code.
 		var errType ErrorType
 
