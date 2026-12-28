@@ -104,3 +104,37 @@ func TestRewrite_CreateRemovesOnlyDeclaredDuplicates(t *testing.T) {
 		t.Fatalf("unexpected creates: %v", posts)
 	}
 }
+
+func TestRewrite_CreateRetriesCleanupAfterMissingRewriteSucceeds(t *testing.T) {
+	f := newFakeAPI(t)
+	f.seed("abc123", "rewrites", `[
+		{"id":"keep","name":"host.example","content":"192.0.2.1"},
+		{"id":"extra","name":"host.example","content":"192.0.2.1"}
+	]`)
+	keep := [2]string{"host.example", "192.0.2.1"}
+	missing := [2]string{"new.example", "192.0.2.2"}
+
+	f.breakRequest("POST /profiles/abc123/rewrites")
+	resp := createTestRewrites(t, f, keep, missing)
+	if !resp.Diagnostics.HasError() || len(f.requests("DELETE", "")) != 0 {
+		t.Fatal("expected the failed POST to stop duplicate cleanup")
+	}
+
+	f.breakRequest("DELETE /profiles/abc123/rewrites/extra")
+	resp = createTestRewrites(t, f, keep, missing)
+	if !resp.Diagnostics.HasError() || len(f.list("abc123", "rewrites")) != 3 {
+		t.Fatal("expected the missing mapping to exist before failed cleanup")
+	}
+
+	f.breakRequest("")
+	resp = createTestRewrites(t, f, keep, missing)
+	if resp.Diagnostics.HasError() {
+		t.Fatal(resp.Diagnostics)
+	}
+	if posts := f.requests("POST", "/rewrites"); len(posts) != 2 {
+		t.Fatalf("expected only the failed POST and its retry, got %v", posts)
+	}
+	if live := f.list("abc123", "rewrites"); len(live) != 2 {
+		t.Fatalf("expected two mappings after cleanup, got %v", live)
+	}
+}

@@ -50,6 +50,7 @@ func TestProfile_ReadResponse(t *testing.T) {
 		{"missing data", 200, `{}`, ""},
 		{"null data", 200, `{"data":null}`, ""},
 		{"named errors", 200, `{"data":{"name":"errors"}}`, "errors"},
+		{"null errors", 200, `{"data":{"name":"new"},"errors":null}`, "new"},
 		{"empty errors", 200, `{"data":{"name":"new"},"errors":[]}`, "new"},
 		{"nested errors", 200, `{"data":{"name":"new","errors":[{"code":"ignored"}]}}`, "new"},
 		{"duplicate", 200, `{"errors":[{"code":"duplicate"}],"data":{"name":"new"}}`, ""},
@@ -88,15 +89,23 @@ func TestProfile_ReadResponse(t *testing.T) {
 
 func TestProfile_CreateResponse(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		status int
-		body   string
+		name      string
+		status    int
+		body      string
+		reconcile bool
 	}{
-		{"no content", 204, ""},
-		{"missing data", 200, `{}`},
-		{"null data", 200, `{"data":null}`},
-		{"missing ID", 200, `{"data":{}}`},
-		{"blank ID", 201, `{"data":{"id":"  "}}`},
+		{"no content", 204, "", true},
+		{"empty body", 201, "", true},
+		{"null body", 200, "null", true},
+		{"truncated", 201, `{"data":`, true},
+		{"missing data", 200, `{}`, true},
+		{"null data", 200, `{"data":null}`, true},
+		{"missing ID", 200, `{"data":{}}`, true},
+		{"blank ID", 201, `{"data":{"id":"  "}}`, true},
+		{"numeric ID", 201, `{"data":{"id":123}}`, true},
+		{"duplicate", 200, `{"errors":[{"code":"duplicate"}]}`, false},
+		{"rejected", 400, `{"errors":[{"code":"invalid"}]}`, false},
+		{"malformed rejection", 400, "invalid request", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
@@ -111,8 +120,11 @@ func TestProfile_CreateResponse(t *testing.T) {
 			resp := resource.CreateResponse{State: tfsdk.State{Schema: schema.Schema, Raw: plan.Raw}}
 			r.Create(ctx, resource.CreateRequest{Plan: plan}, &resp)
 			errs := resp.Diagnostics.Errors()
-			if len(errs) != 1 || !strings.Contains(errs[0].Detail(), "before retrying") || !resp.State.Raw.Equal(plan.Raw) {
-				t.Fatalf("expected guidance without recording an ID, got %+v", resp)
+			if len(errs) != 1 || !resp.State.Raw.Equal(plan.Raw) {
+				t.Fatalf("expected a diagnostic without recording an ID, got %+v", resp)
+			}
+			if strings.Contains(errs[0].Detail(), "before retrying") != tc.reconcile {
+				t.Fatalf("unexpected recovery guidance: %s", errs[0].Detail())
 			}
 		})
 	}

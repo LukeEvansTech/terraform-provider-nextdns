@@ -174,15 +174,19 @@ func New(opts ...ClientOption) (*Client, error) {
 
 // do executes an HTTP request and decodes the response into v.
 func (c *Client) do(ctx context.Context, req *http.Request, v interface{}) error {
-	req = req.WithContext(ctx)
+	_, err := c.doWithStatus(ctx, req, v)
+	return err
+}
 
-	res, err := c.client.Do(req)
+// doWithStatus preserves the HTTP status even when the response cannot be decoded.
+func (c *Client) doWithStatus(ctx context.Context, req *http.Request, v interface{}) (int, error) {
+	res, err := c.client.Do(req.WithContext(ctx))
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer res.Body.Close()
 
-	return c.handleResponse(ctx, res, v)
+	return res.StatusCode, c.handleResponse(ctx, res, v)
 }
 
 // handleResponse handles the response from the NextDNS API and decodes the response into v if provided.

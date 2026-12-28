@@ -137,9 +137,15 @@ func (s *profilesService) Create(ctx context.Context, request *CreateProfileRequ
 		return "", fmt.Errorf("error creating request to create a profile: %w", err)
 	}
 
-	response := &newProfileResponse{}
-	err = s.client.do(ctx, req, &response)
+	var response newProfileResponse
+	status, err := s.client.doWithStatus(ctx, req, &response)
 	if err != nil {
+		// A successful POST with an unreadable reply may already have created
+		// the profile. Explicit API errors can arrive with HTTP 200 too.
+		var apiErr *Error
+		if status >= 200 && status < 300 && (!errors.As(err, &apiErr) || apiErr.Type == ErrorTypeMalformed) {
+			return "", fmt.Errorf("%w: %w", errMissingProfileID, err)
+		}
 		return "", fmt.Errorf("error making a request to create a profile: %w", err)
 	}
 
