@@ -66,9 +66,8 @@ func (r *rewriteResource) Configure(_ context.Context, req resource.ConfigureReq
 	r.client = clientFrom(req.ProviderData, &resp.Diagnostics)
 }
 
-// Create replaces any live rewrite that matches a declared one, so a
-// declared rewrite is never created twice. Rewrites that exist only in the
-// API are left alone until the next refresh shows them as drift.
+// Create keeps one live copy of each declared rewrite, including any created
+// by a previous attempt. Undeclared rewrites stay until refresh shows drift.
 func (r *rewriteResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan rewriteModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -83,16 +82,30 @@ func (r *rewriteResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 	declared := rewriteKeys(plan.Rewrite)
+	kept := map[rewriteKey]string{}
+	var duplicates []string
 	for _, e := range existing {
-		if declared[rewriteKey{e.Name, e.Content}] {
-			if err := r.client.Rewrites.Delete(ctx, &nextdns.DeleteRewritesRequest{ProfileID: profileID, ID: e.ID}); err != nil {
-				resp.Diagnostics.AddError("Error deleting rewrite", err.Error())
-				return
-			}
+		k := rewriteKey{e.Name, e.Content}
+		if !declared[k] {
+			continue
+		}
+		if id, ok := kept[k]; !ok {
+			kept[k] = e.ID
+		} else if id != e.ID {
+			duplicates = append(duplicates, e.ID)
 		}
 	}
 	for _, w := range plan.Rewrite {
+		if _, ok := kept[rewriteKey{w.Domain.ValueString(), w.Address.ValueString()}]; ok {
+			continue
+		}
 		if !r.create(ctx, profileID, w, &resp.Diagnostics) {
+			return
+		}
+	}
+	for _, id := range duplicates {
+		if err := r.client.Rewrites.Delete(ctx, &nextdns.DeleteRewritesRequest{ProfileID: profileID, ID: id}); err != nil {
+			resp.Diagnostics.AddError("Error deleting rewrite", err.Error())
 			return
 		}
 	}
